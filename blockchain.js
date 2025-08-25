@@ -19,7 +19,6 @@ class Block {
     while (this.hash.substring(0, difficulty) !== Array(difficulty + 1).join("0")) {
       this.nonce++;
       this.hash = this.calculateHash();
-      console.log("hash: ", this.hash);
     }
 
     let endTime = Date.now();
@@ -55,5 +54,3 @@ let bitcoin = new Blockchain();
 
 console.log("block mining 1 ..");
 bitcoin.addBlock(new Block(1, "25/08/2025", "Tom -> Jerry 4 BTC"));
-console.log("block mining 2 ..");
-bitcoin.addBlock(new Block(2, "26/08/2025", "Bob -> Alice 2 BTC"));

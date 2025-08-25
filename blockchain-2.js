@@ -60,7 +60,7 @@ class Block {
   }
 }
 
-// Worker thread kodu - BU KISIM GEREKLİ!
+// Worker thread
 if (!isMainThread) {
   const { baseString, target, startNonce, workerId } = workerData;
   let nonce = startNonce;
