@@ -22,19 +22,26 @@ class Block {
     const baseString = this.index + this.previousHash + this.timestamp + this.data;
     const target = Array(difficulty + 1).join("0"); // "0000000"
 
+    const numWorkers = require("os").cpus().length;
+
     return new Promise((resolve) => {
-      const numWorkers = require("os").cpus().length;
+      const workers = [];
       let found = false;
+
+      const rangePerWorker = Number.MAX_SAFE_INTEGER / numWorkers;
 
       for (let i = 0; i < numWorkers; i++) {
         const worker = new Worker(__filename, {
           workerData: {
             baseString,
             target,
-            startNonce: i * 1000000,
+            startNonce: Math.floor(i * rangePerWorker),
+            endNonce: Math.floor((i + 1) * rangePerWorker),
             workerId: i,
           },
         });
+
+        workers.push(worker);
 
         worker.on("message", (msg) => {
           if (!found && msg.found) {
@@ -43,13 +50,17 @@ class Block {
             this.hash = msg.hash;
 
             const endTime = Date.now();
-            console.log("block mined: ", this.hash);
-            console.log("nonce: ", this.nonce);
-            console.log("time: ", endTime - startTime);
-            console.log("worker: ", msg.workerId);
+            console.log("Block mined!");
+            console.log("Hash:", this.hash);
+            console.log("Nonce:", this.nonce);
+            console.log("Time:", (endTime - startTime) / 1000, "seconds");
+            console.log("Found by worker:", msg.workerId);
+            console.log("-".repeat(50));
+
+            // Tüm worker'ları durdur
+            workers.forEach((w) => w.terminate());
 
             resolve();
-            process.exit(0);
           }
         });
       }
@@ -73,24 +84,34 @@ class Block {
 }
 
 if (!isMainThread) {
-  const { baseString, target, startNonce, workerId } = workerData;
+  const { baseString, target, startNonce, endNonce, workerId } = workerData;
   let nonce = startNonce;
 
-  while (true) {
+  console.log(`Worker ${workerId} started. Range: ${startNonce} - ${endNonce}`);
+
+  while (nonce < endNonce) {
     const hash = SHA256(baseString + nonce).toString();
 
     if (hash.substring(0, target.length) === target) {
-      parentPort.postMessage({ found: true, nonce, hash, workerId });
+      parentPort.postMessage({
+        found: true,
+        nonce,
+        hash,
+        workerId,
+      });
       break;
     }
+
     nonce++;
   }
+
+  process.exit(0);
 }
 
 class Blockchain {
   constructor() {
     this.chain = [this.createGenesisBlock()];
-    this.difficulty = 7;
+    this.difficulty = 6;
   }
 
   createGenesisBlock() {
